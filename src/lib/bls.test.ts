@@ -22,6 +22,16 @@ describe('BLS-Suche', () => {
   it('sortiert Treffer am Wortanfang nach vorn', () => {
     expect(searchIndex(idx, 'apfel').map((r) => r[0])).toEqual(['A', 'B', 'C']);
   });
+  it('setzt gängige Lebensmittel nach vorn', () => {
+    expect(searchIndex(idx, 'apfel', 30, new Set(['C']))[0][0]).toBe('C');
+  });
+  it('gängige Liste verweist nur auf vorhandene Codes', async () => {
+    const bls = (await import('../data/bls.json')).default as unknown as BlsRow[];
+    const common = (await import('../data/common.json')).default as string[];
+    const codes = new Set(bls.map((r) => r[0]));
+    expect(common.length).toBeGreaterThan(100);
+    expect(common.filter((c) => !codes.has(c))).toEqual([]);
+  });
   it('wandelt in ein Lebensmittel um', () => {
     const f = rowToFood(rows[4]);
     expect(f.source).toBe('bls');

@@ -6,7 +6,7 @@
   import { recipeValues, scale } from '../lib/calc';
   import { fmt, parseNum } from '../lib/format';
   import { lookupBarcode, OffError, searchOff } from '../lib/off';
-  import { rowToFood, searchBls, type BlsRow } from '../lib/bls';
+  import { commonFoods, rowToFood, searchBls, type BlsRow } from '../lib/bls';
   import { MEALS, type Food, type Meal, type Recipe } from '../lib/types';
   import { untrack } from 'svelte';
 
@@ -46,6 +46,8 @@
   });
   // BLS-Treffer zur lokalen Suche (ab 2 Zeichen, offline).
   let blsHits = $state<BlsRow[]>([]);
+  let common = $state<BlsRow[]>([]);
+  commonFoods().then((r) => (common = r));
   $effect(() => {
     const q = query.trim();
     if (q.length < 2) { blsHits = []; return; }
@@ -141,13 +143,13 @@
             <div class="small muted">{fmt(f.per100.kcal)} kcal / 100 {f.unit}</div>
           </button></li>
         {:else}
-          <li class="muted small">{query.trim() ? 'Keine eigenen Treffer.' : 'Noch keine eigenen Lebensmittel. Tippe einen Namen, um im BLS zu suchen.'}</li>
+          <li class="muted small">{query.trim() ? 'Keine eigenen Treffer.' : 'Noch keine eigenen Lebensmittel. Unten findest du gängige Lebensmittel, oder tippe einen Namen.'}</li>
         {/each}
       </ul>
-      {#if blsHits.filter((r) => !ownBls.has(r[0])).length}
-        <h2>Aus dem Bundeslebensmittelschlüssel</h2>
+      {#if (query.trim() ? blsHits : common).filter((r) => !ownBls.has(r[0])).length}
+        <h2>{query.trim() ? 'Aus dem Bundeslebensmittelschlüssel' : 'Gängige Lebensmittel'}</h2>
         <ul class="list card">
-          {#each blsHits.filter((r) => !ownBls.has(r[0])) as r (r[0])}
+          {#each (query.trim() ? blsHits : common).filter((r) => !ownBls.has(r[0])) as r (r[0])}
             <li><button class="plain" style="width:100%;text-align:left;color:inherit;font-weight:400" onclick={() => choose(rowToFood(r))}>
               <div>{r[1]}</div>
               <div class="small muted">{fmt(r[2])} kcal / 100 g · E {fmt(r[3], 1)} · K {fmt(r[4], 1)} · F {fmt(r[5], 1)}</div>
