@@ -39,7 +39,7 @@
       <button class="plain" aria-label="Favorit" onclick={() => db.foods.update(f.id!, { favorite: !f.favorite })}>{f.favorite ? '★' : '☆'}</button>
       <button class="plain grow" style="text-align:left;color:inherit;font-weight:400" onclick={() => (editing = f)}>
         <div>{f.name}{f.brand ? ` · ${f.brand}` : ''}</div>
-        <div class="small muted">{fmt(f.per100.kcal)} kcal · E {fmt(f.per100.protein, 1)} · K {fmt(f.per100.carbs, 1)} · F {fmt(f.per100.fat, 1)} pro 100 {f.unit}{f.source === 'off' ? ' · Open Food Facts' : ''}</div>
+        <div class="small muted">{fmt(f.per100.kcal)} kcal · E {fmt(f.per100.protein, 1)} · K {fmt(f.per100.carbs, 1)} · F {fmt(f.per100.fat, 1)} pro 100 {f.unit}{f.source === 'off' ? ' · Open Food Facts' : f.source === 'bls' ? ' · BLS' : ''}</div>
       </button>
     </li>
   {:else}

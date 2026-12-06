@@ -6,6 +6,7 @@
   import { recipeValues, scale } from '../lib/calc';
   import { fmt, parseNum } from '../lib/format';
   import { lookupBarcode, OffError, searchOff } from '../lib/off';
+  import { rowToFood, searchBls, type BlsRow } from '../lib/bls';
   import { MEALS, type Food, type Meal, type Recipe } from '../lib/types';
   import { untrack } from 'svelte';
 
@@ -43,6 +44,17 @@
     const p = perPortion(selectedRecipe), n = parseNum(portions) || 0;
     return { kcal: p.kcal * n, protein: p.protein * n, carbs: p.carbs * n, fat: p.fat * n };
   });
+  // BLS-Treffer zur lokalen Suche (ab 2 Zeichen, offline).
+  let blsHits = $state<BlsRow[]>([]);
+  $effect(() => {
+    const q = query.trim();
+    if (q.length < 2) { blsHits = []; return; }
+    let cancelled = false;
+    const t = setTimeout(async () => { const r = await searchBls(q, 25); if (!cancelled) blsHits = r; }, 150);
+    return () => { cancelled = true; clearTimeout(t); };
+  });
+  const ownBls = $derived(new Set(($foods ?? []).map((f) => f.blsCode).filter(Boolean)));
+
   const preview = $derived(selected ? scale(selected.per100, parseNum(amount) || 0) : recipePreview);
 
   async function saveRecipe() {
@@ -89,7 +101,11 @@
     let foodId = selected.id;
     if (foodId === undefined) {
       // Treffer aus Open Food Facts lokal speichern (per Barcode nicht doppelt).
-      const existing = selected.barcode ? await db.foods.where('barcode').equals(selected.barcode).first() : undefined;
+      const existing = selected.barcode
+        ? await db.foods.where('barcode').equals(selected.barcode).first()
+        : selected.blsCode
+          ? await db.foods.filter((f) => f.blsCode === selected!.blsCode).first()
+          : undefined;
       foodId = existing?.id ?? (await db.foods.add({ ...$state.snapshot(selected) }));
     }
     await db.foods.update(foodId!, { lastUsed: Date.now() });
@@ -110,7 +126,7 @@
 <Sheet title="Eintrag hinzufügen" {onclose}>
   {#if !selected && !selectedRecipe}
     <div class="segmented" style="margin:12px 0">
-      <button class:active={mode === 'meine'} onclick={() => (mode = 'meine')}>Meine</button>
+      <button class:active={mode === 'meine'} onclick={() => (mode = 'meine')}>Suchen</button>
       <button class:active={mode === 'rezepte'} onclick={() => (mode = 'rezepte')}>Rezepte</button>
       <button class:active={mode === 'off'} onclick={() => (mode = 'off')}>Suche online</button>
       <button class:active={mode === 'neu'} onclick={() => (mode = 'neu')}>Neu</button>
@@ -125,9 +141,21 @@
             <div class="small muted">{fmt(f.per100.kcal)} kcal / 100 {f.unit}</div>
           </button></li>
         {:else}
-          <li class="muted small">Noch keine passenden Lebensmittel. Lege eins unter „Neu“ an oder suche in Open Food Facts.</li>
+          <li class="muted small">{query.trim() ? 'Keine eigenen Treffer.' : 'Noch keine eigenen Lebensmittel. Tippe einen Namen, um im BLS zu suchen.'}</li>
         {/each}
       </ul>
+      {#if blsHits.filter((r) => !ownBls.has(r[0])).length}
+        <h2>Aus dem Bundeslebensmittelschlüssel</h2>
+        <ul class="list card">
+          {#each blsHits.filter((r) => !ownBls.has(r[0])) as r (r[0])}
+            <li><button class="plain" style="width:100%;text-align:left;color:inherit;font-weight:400" onclick={() => choose(rowToFood(r))}>
+              <div>{r[1]}</div>
+              <div class="small muted">{fmt(r[2])} kcal / 100 g · E {fmt(r[3], 1)} · K {fmt(r[4], 1)} · F {fmt(r[5], 1)}</div>
+            </button></li>
+          {/each}
+        </ul>
+        <p class="small muted">Quelle: Max Rubner-Institut, BLS 4.0, CC BY 4.0. Nicht gefunden? Versuche „Suche online“ für Markenprodukte.</p>
+      {/if}
     {:else if mode === 'rezepte'}
       <ul class="list card">
         {#each $recipes ?? [] as r (r.id)}

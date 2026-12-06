@@ -22,3 +22,14 @@ npm run build    # statische Dateien in dist/
 ```
 
 Jeder Push auf `main` wird getestet und über GitHub Actions auf GitHub Pages veröffentlicht.
+
+## Datenquellen
+
+- **Grundlebensmittel:** Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: [10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0). Lizenz: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderung: auf Energie (kcal), Protein, verfügbare Kohlenhydrate und Fett reduziert (`src/data/bls.json`, erzeugt mit `scripts/bls_convert.py`).
+- **Markenprodukte (Online-Suche):** [Open Food Facts](https://world.openfoodfacts.org), Open Database License (ODbL).
+
+BLS neu erzeugen (Python 3 mit `openpyxl`):
+
+```sh
+python3 scripts/bls_convert.py BLS_4_0_Daten_2025_DE.xlsx src/data/bls.json
+```

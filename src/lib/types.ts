@@ -35,10 +35,11 @@ export interface Food {
   name: string;
   brand?: string;
   barcode?: string;
+  blsCode?: string;
   unit: 'g' | 'ml';
   per100: Macros;
   servings: Serving[];
-  source: 'eigen' | 'off';
+  source: 'eigen' | 'off' | 'bls';
   favorite: boolean;
   lastUsed?: number; // Zeitstempel
 }

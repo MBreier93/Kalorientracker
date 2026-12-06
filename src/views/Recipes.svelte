@@ -5,6 +5,7 @@
   import { recipeValues } from '../lib/calc';
   import { fmt, parseNum } from '../lib/format';
   import type { Food, Recipe } from '../lib/types';
+  import { rowToFood, searchBls, type BlsRow } from '../lib/bls';
 
   const recipes = liveQuery(() => db.recipes.orderBy('name').toArray());
   const foods = liveQuery(() => db.foods.orderBy('name').toArray());
@@ -22,6 +23,23 @@
   const picks = $derived(
     pickQuery.trim() ? ($foods ?? []).filter((f) => f.name.toLowerCase().includes(pickQuery.trim().toLowerCase())).slice(0, 8) : [],
   );
+
+  let blsHits = $state<BlsRow[]>([]);
+  $effect(() => {
+    const q = pickQuery.trim();
+    if (q.length < 2) { blsHits = []; return; }
+    let cancelled = false;
+    const t = setTimeout(async () => { const r = await searchBls(q, 8); if (!cancelled) blsHits = r; }, 150);
+    return () => { cancelled = true; clearTimeout(t); };
+  });
+  const ownBls = $derived(new Set(($foods ?? []).map((f) => f.blsCode).filter(Boolean)));
+
+  async function addBls(r: BlsRow) {
+    const existing = await db.foods.filter((f) => f.blsCode === r[0]).first();
+    const id = existing?.id ?? (await db.foods.add(rowToFood(r)));
+    editing!.ingredients.push({ foodId: id!, grams: 100 });
+    pickQuery = '';
+  }
 
   function add(f: Food) {
     editing!.ingredients.push({ foodId: f.id!, grams: f.servings[0]?.grams ?? 100 });
@@ -87,14 +105,17 @@
       {/each}
     </ul>
     <input placeholder="Zutat aus deinen Lebensmitteln suchen…" bind:value={pickQuery} />
-    {#if picks.length}
+    {#if picks.length || blsHits.length}
       <ul class="list card" style="margin-top:8px">
         {#each picks as f (f.id)}
           <li><button class="plain" style="width:100%;text-align:left;color:inherit;font-weight:400" onclick={() => add(f)}>＋ {f.name}{f.brand ? ` · ${f.brand}` : ''}</button></li>
         {/each}
+        {#each blsHits.filter((r) => !ownBls.has(r[0])) as r (r[0])}
+          <li><button class="plain" style="width:100%;text-align:left;color:inherit;font-weight:400" onclick={() => addBls(r)}>＋ {r[1]} <span class="small muted">· BLS</span></button></li>
+        {/each}
       </ul>
     {:else if pickQuery.trim()}
-      <p class="small muted">Nicht gefunden. Lege das Lebensmittel zuerst unter „Lebensmittel“ an.</p>
+      <p class="small muted">Nicht gefunden, weder bei dir noch im BLS. Lege das Lebensmittel unter „Lebensmittel“ an.</p>
     {/if}
 
     <div class="card" style="margin-top:12px">
