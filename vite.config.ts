@@ -16,6 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['apple-touch-icon.png'],
+      // Neue Versionen sofort aktivieren, auch wenn noch eine alte Seite offen ist.
+      workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
       manifest: {
         name: 'Kalorientracker',
         short_name: 'Kalorien',
