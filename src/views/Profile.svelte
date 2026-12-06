@@ -5,6 +5,9 @@
   import { fmt, parseNum } from '../lib/format';
   import { exportData, importData, lastExport } from '../lib/backup';
   import type { Activity, Aim, Sex } from '../lib/types';
+  import { APP_VERSION, checkForUpdate } from '../lib/pwa';
+  let updateMsg = $state('');
+  async function doUpdate() { updateMsg = 'Suche nach Updates…'; await checkForUpdate(); setTimeout(() => (updateMsg = 'Du hast die neueste Version, sonst lädt die App gleich neu.'), 2500); }
 
   let birthYear = $state('');
   let sex = $state<Sex>('m');
@@ -144,6 +147,12 @@
     </label>
   </div>
   <p class="small muted">Dauerhafter Speicher: {persisted === null ? 'unbekannt' : persisted ? 'gewährt' : 'nicht gewährt'}.</p>
+</div>
+
+<h2>App</h2>
+<div class="card">
+  <div class="row between"><span class="small muted">Version {APP_VERSION}</span><button onclick={doUpdate}>Nach Update suchen</button></div>
+  {#if updateMsg}<p class="small muted">{updateMsg}</p>{/if}
 </div>
 
 <p class="small muted">Produktdaten von <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> unter der Open Database License (ODbL). Grundlebensmittel: Max Rubner-Institut (2025), <a href="https://blsdb.de" target="_blank" rel="noopener">Bundeslebensmittelschlüssel (BLS) 4.0</a>, DOI 10.25826/Data20251217-134202-0, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; auf kcal und Makros reduziert. Kalorienziele sind Schätzungen und ersetzen keine ärztliche Beratung.</p>

@@ -1,6 +1,9 @@
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
+import { initPwa } from './lib/pwa'
+
+initPwa()
 
 const app = mount(App, {
   target: document.getElementById('app')!,
