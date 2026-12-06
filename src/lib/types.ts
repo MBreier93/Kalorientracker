@@ -50,8 +50,8 @@ export interface Entry {
   foodId?: number;
   recipeId?: number;
   name: string; // Kopie zum Zeitpunkt der Erfassung
-  amount: number; // g oder ml
-  unit: 'g' | 'ml';
+  amount: number; // g, ml oder Portionen
+  unit: 'g' | 'ml' | 'Portion';
   values: Macros; // Kopie, auf die Menge umgerechnet
   createdAt: number;
 }

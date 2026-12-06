@@ -57,7 +57,7 @@
       <ul class="list">
         {#each list as e (e.id)}
           <li class="row between">
-            <div class="grow"><div>{e.name}</div><div class="small muted">{fmt(e.amount)} {e.unit}</div></div>
+            <div class="grow"><div>{e.name}</div><div class="small muted">{fmt(e.amount, 1)} {e.unit === 'Portion' && e.amount !== 1 ? 'Portionen' : e.unit}</div></div>
             <span class="small">{fmt(e.values.kcal)} kcal</span>
             <button class="danger plain" aria-label="Löschen" onclick={() => db.entries.delete(e.id!)}>✕</button>
           </li>

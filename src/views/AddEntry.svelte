@@ -3,17 +3,20 @@
   import Sheet from '../components/Sheet.svelte';
   import FoodForm from '../components/FoodForm.svelte';
   import { db } from '../lib/db';
-  import { scale } from '../lib/calc';
+  import { recipeValues, scale } from '../lib/calc';
   import { fmt, parseNum } from '../lib/format';
   import { lookupBarcode, OffError, searchOff } from '../lib/off';
-  import { MEALS, type Food, type Meal } from '../lib/types';
+  import { MEALS, type Food, type Meal, type Recipe } from '../lib/types';
   import { untrack } from 'svelte';
 
   let { date, meal: initialMeal, onclose }: { date: string; meal: Meal; onclose: () => void } = $props();
 
   const startMeal = untrack(() => initialMeal);
   let meal = $state<Meal>(startMeal);
-  let mode = $state<'meine' | 'off' | 'neu'>('meine');
+  let mode = $state<'meine' | 'rezepte' | 'off' | 'neu'>('meine');
+  let selectedRecipe = $state<Recipe | null>(null);
+  let portions = $state('1');
+  const recipes = liveQuery(() => db.recipes.orderBy('name').toArray());
   let query = $state('');
   let selected = $state<Food | null>(null);
   let amount = $state('100');
@@ -30,7 +33,27 @@
     return list.sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.lastUsed ?? 0) - (a.lastUsed ?? 0) || a.name.localeCompare(b.name, 'de'));
   });
 
-  const preview = $derived(selected ? scale(selected.per100, parseNum(amount) || 0) : null);
+  const foodMap = $derived(new Map(($foods ?? []).map((f) => [f.id!, f])));
+  function perPortion(r: Recipe) {
+    const ing = r.ingredients.map((i) => ({ per100: foodMap.get(i.foodId)?.per100 ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 }, grams: i.grams }));
+    return recipeValues(ing, r.portions).perPortion;
+  }
+  const recipePreview = $derived.by(() => {
+    if (!selectedRecipe) return null;
+    const p = perPortion(selectedRecipe), n = parseNum(portions) || 0;
+    return { kcal: p.kcal * n, protein: p.protein * n, carbs: p.carbs * n, fat: p.fat * n };
+  });
+  const preview = $derived(selected ? scale(selected.per100, parseNum(amount) || 0) : recipePreview);
+
+  async function saveRecipe() {
+    const n = parseNum(portions);
+    if (!selectedRecipe || !recipePreview || !Number.isFinite(n) || n <= 0) return;
+    await db.entries.add({
+      date, meal, recipeId: selectedRecipe.id, name: selectedRecipe.name, amount: n, unit: 'Portion',
+      values: $state.snapshot(recipePreview), createdAt: Date.now(),
+    });
+    onclose();
+  }
 
   async function runOff() {
     const q = offQuery.trim();
@@ -85,10 +108,11 @@
 </script>
 
 <Sheet title="Eintrag hinzufügen" {onclose}>
-  {#if !selected}
+  {#if !selected && !selectedRecipe}
     <div class="segmented" style="margin:12px 0">
       <button class:active={mode === 'meine'} onclick={() => (mode = 'meine')}>Meine</button>
-      <button class:active={mode === 'off'} onclick={() => (mode = 'off')}>Open Food Facts</button>
+      <button class:active={mode === 'rezepte'} onclick={() => (mode = 'rezepte')}>Rezepte</button>
+      <button class:active={mode === 'off'} onclick={() => (mode = 'off')}>Suche online</button>
       <button class:active={mode === 'neu'} onclick={() => (mode = 'neu')}>Neu</button>
     </div>
 
@@ -102,6 +126,17 @@
           </button></li>
         {:else}
           <li class="muted small">Noch keine passenden Lebensmittel. Lege eins unter „Neu“ an oder suche in Open Food Facts.</li>
+        {/each}
+      </ul>
+    {:else if mode === 'rezepte'}
+      <ul class="list card">
+        {#each $recipes ?? [] as r (r.id)}
+          <li><button class="plain" style="width:100%;text-align:left;color:inherit;font-weight:400" onclick={() => { selectedRecipe = r; portions = '1'; }}>
+            <div>{r.name}</div>
+            <div class="small muted">{fmt(perPortion(r).kcal)} kcal pro Portion</div>
+          </button></li>
+        {:else}
+          <li class="muted small">Noch keine Rezepte. Lege sie im Tab „Rezepte“ an.</li>
         {/each}
       </ul>
     {:else if mode === 'off'}
@@ -122,7 +157,23 @@
     {:else}
       <FoodForm onsave={async (f) => { const id = await db.foods.add(f); choose({ ...f, id }); }} />
     {/if}
-  {:else}
+  {:else if selectedRecipe}
+    <div class="card" style="margin-top:12px"><strong>{selectedRecipe.name}</strong>
+      <div class="small muted">{fmt(perPortion(selectedRecipe).kcal)} kcal pro Portion</div></div>
+    <label for="ae-port">Portionen</label>
+    <input id="ae-port" inputmode="decimal" bind:value={portions} />
+    <label for="ae-meal2">Mahlzeit</label>
+    <select id="ae-meal2" bind:value={meal}>
+      {#each MEALS as m}<option value={m.key}>{m.label}</option>{/each}
+    </select>
+    {#if preview}
+      <p class="muted">= <strong style="color:var(--text)">{fmt(preview.kcal)} kcal</strong> · E {fmt(preview.protein, 1)} g · K {fmt(preview.carbs, 1)} g · F {fmt(preview.fat, 1)} g</p>
+    {/if}
+    <div class="row">
+      <button onclick={() => (selectedRecipe = null)}>Zurück</button>
+      <button class="primary grow" onclick={saveRecipe}>Hinzufügen</button>
+    </div>
+  {:else if selected}
     <div class="card" style="margin-top:12px">
       <div><strong>{selected.name}</strong>{selected.brand ? ` · ${selected.brand}` : ''}</div>
       <div class="small muted">{fmt(selected.per100.kcal)} kcal / 100 {selected.unit}</div>
